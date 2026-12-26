@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>AR Snakes and Ladders</title>
+<meta name="claude:search" content="A life-size 3D Snakes and Ladders game for 2 to 4 players on a mossy stone board in a jungle. Players roll a die and people walk the squares, while a python coils up around them, a dinosaur roars and wooden ladders rise. On a supported Android phone it can place the board on a real floor in augmented reality.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root { color-scheme: dark; --leaf: #12331f; --gold: #ffcf4a; --cream: #fff6de; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100dvh; overflow: hidden; background: #a9c9b4; color: var(--cream); font: 600 17px/1.4 Nunito, system-ui, sans-serif; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); display: flex; flex-direction: column; justify-content: space-between; align-items: center; background: none; }
+.panel { pointer-events: auto; }
+h1, h2, button { font-family: 'Lilita One', Nunito, system-ui, sans-serif; font-weight: 400; }
+h1 { margin: 0; font-size: clamp(34px, 7vw, 54px); line-height: 1; text-align: center; color: var(--cream); text-shadow: 0 3px 0 #1c3d22, 0 8px 22px rgba(0, 0, 0, .45); }
+h2 { margin: 0; font-size: 28px; line-height: 1.1; }
+p { margin: 0; }
+.card { width: min(440px, 100%); padding: 18px; border-radius: 22px; background: rgba(18, 51, 31, .94); display: grid; gap: 14px; margin-top: auto; }
+#play .card { border-top: 6px solid var(--me); }
+button, select { font-size: 20px; min-height: 52px; border: 0; border-radius: 14px; padding: 10px 18px; cursor: pointer; }
+button { background: var(--gold); color: #3a2400; box-shadow: 0 4px 0 #b67a10; }
+button:active { transform: translateY(3px); box-shadow: 0 1px 0 #b67a10; }
+button.quiet { background: rgba(18, 51, 31, .88); color: var(--cream); box-shadow: none; font: 800 15px Nunito, system-ui, sans-serif; min-height: 44px; padding: 8px 14px; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+select { background: #24543a; color: var(--cream); font: 800 16px Nunito, system-ui, sans-serif; width: 100%; }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+legend, .label { padding: 0 0 6px; font-weight: 800; }
+fieldset label { position: relative; display: grid; place-items: center; min-height: 48px; border-radius: 12px; background: #24543a; cursor: pointer; font-weight: 800; }
+fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+fieldset label:has(:checked) { background: var(--cream); color: var(--leaf); }
+fieldset label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+.bar { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: flex-start; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-left: auto; }
+#who { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+#who li { background: rgba(18, 51, 31, .88); border-radius: 12px; padding: 9px 12px; font-size: 15px; font-weight: 800; line-height: 1.4; }
+#who li::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); margin-right: 7px; }
+#who li.on { background: var(--cream); color: var(--leaf); }
+#play, #menu, #place { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-height: 0; }
+#menu { padding-top: 3vh; }
+#far { color: var(--gold); font-weight: 800; min-height: 1.4em; }
+#error { color: #ffc2b0; } #error:empty { display: none; }
+#fps { font-size: 13px; opacity: .8; align-self: center; text-shadow: 0 1px 3px #000; }
+.note { font-size: 15px; opacity: .92; }
+#loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--leaf); font-size: 20px; z-index: 2; }
+@media (max-height: 520px) { .card { width: min(330px, 46%); margin-right: 0; margin-left: auto; } #menu { flex-direction: row; } h1 { text-align: left; font-size: 40px; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Life-size Snakes and Ladders board"></canvas>
+<div id="loading" role="status">Waking the dinosaur…</div>
+<div id="ui">
+  <section id="menu">
+    <h1>Snakes and Ladders, life size</h1>
+    <div class="card panel">
+      <fieldset><legend>How many players?</legend>
+        <label><input type="radio" name="count" id="c2" value="2" checked>2</label>
+        <label><input type="radio" name="count" id="c3" value="3">3</label>
+        <label><input type="radio" name="count" id="c4" value="4">4</label>
+      </fieldset>
+      <div id="floorSize" hidden><label class="label" for="size">Clear floor space you have</label>
+        <select id="size"><option value="0.6">3 × 3 metres (life size)</option><option value="0.45">2.3 × 2.3 metres</option><option value="0.3">1.5 × 1.5 metres (tabletop walk)</option></select>
+      </div>
+      <button id="floor" hidden>Play on my floor</button>
+      <button id="solo">Play on this screen</button>
+      <p id="noAr" class="note">To play on your real floor, open the game's AR link in Chrome on an Android phone.</p>
+      <p id="error" role="alert"></p>
+    </div>
+  </section>
+
+  <section id="place" hidden>
+    <span></span>
+    <div class="card"><h2>Place the board</h2><p id="found">Move the phone slowly to find the floor.</p><p class="note">Clear the floor of anything you could trip on, and keep away from stairs.</p></div>
+  </section>
+
+  <section id="play" hidden>
+    <div class="bar">
+      <ul id="who"></ul>
+      <div class="tools panel">
+        <span id="arTools" class="tools" hidden><span id="fps"></span><button class="quiet" id="move">Move board</button></span>
+        <button class="quiet" id="mute" aria-pressed="false">Sound on</button>
+        <button class="quiet" id="exit">Leave</button>
+      </div>
+    </div>
+    <div class="card panel" aria-live="polite">
+      <div><h2 id="title"></h2><p id="line"></p><p id="far"></p></div>
+      <button id="roll">Roll the die</button>
+      <button id="again" hidden>Play again</button>
+    </div>
+  </section>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
